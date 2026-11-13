@@ -871,18 +871,13 @@ static void wpa_supplicant_process_1_of_4_wpa(struct wpa_sm *sm,
 	struct wpa_ptk *ptk;
 	int res;
 
+#ifndef CONFIG_OPEN_HARMONY_PATCH
 	if (wpa_sm_get_network_ctx(sm) == NULL) {
 		wpa_msg(sm->ctx->msg_ctx, MSG_WARNING,
 			"WPA: No SSID info found (msg 1 of 4) wpa");
-#ifdef CONFIG_OPEN_HARMONY_PATCH
-		struct WpaDisconnectParam wpaDisconnectParma;
-        os_memcpy(wpaDisconnectParma.bssid, sm->bssid, ETH_ALEN);
-        wpaDisconnectParma.locallyGenerated = 1;
-        wpaDisconnectParma.reasonCode = WLAN_STATUS_EXT_1_OF_4_EPOAL_CHECK_FAIL;
-        WpaEventReport(sm->ifname, WPA_EVENT_DISCONNECT, (void *) &wpaDisconnectParma);
-#endif
 		return;
 	}
+#endif
 
 	wpa_dbg(sm->ctx->msg_ctx, MSG_INFO,
 		"WPA: RX message 1 of 4-Way Handshake from " MACSTR_SEC
@@ -955,18 +950,13 @@ static void wpa_supplicant_process_1_of_4(struct wpa_sm *sm,
 		return;
 	}
 
+#ifndef CONFIG_OPEN_HARMONY_PATCH
 	if (wpa_sm_get_network_ctx(sm) == NULL) {
 		wpa_msg(sm->ctx->msg_ctx, MSG_WARNING,
 		    "WPA: No SSID info found (msg 1 of 4)");
-#ifdef CONFIG_OPEN_HARMONY_PATCH
-		struct WpaDisconnectParam wpaDisconnectParma;
-        os_memcpy(wpaDisconnectParma.bssid, sm->bssid, ETH_ALEN);
-        wpaDisconnectParma.locallyGenerated = 1;
-        wpaDisconnectParma.reasonCode = WLAN_STATUS_EXT_1_OF_4_EPOAL_CHECK_FAIL;
-        WpaEventReport(sm->ifname, WPA_EVENT_DISCONNECT, (void *) &wpaDisconnectParma);
-#endif
 		return;
 	}
+#endif
 
 	if (sm->wpa_deny_ptk0_rekey && !sm->use_ext_key_id &&
 	    wpa_sm_get_state(sm) == WPA_COMPLETED) {
