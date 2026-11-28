@@ -1386,6 +1386,63 @@ static void rx_ext_certification_result(int code, struct eapol_sm *sm, const str
 	os_free(param);
 }
 
+/*
+ * Report an EAP packet carrying a non-standard EAP code (code > EXT_AUTH_CODE_STD_MAX).
+ * This is invoked from the EAPOL receive path so that the report does not depend on
+ * the EAP peer state machine state: eap_sm_parseEapReq() is only reachable while the
+ * EAP SM is in EAP_IDLE and stops being reached once authentication has completed.
+ */
+static void rx_ext_nonstd_report(const struct eap_hdr *ehdr, size_t plen)
+{
+	int ifname = get_nonstd_ext_auth();
+	if (ifname <= IFNAME_UNKNOWN || ifname >= IFNAME_SIZE) {
+		return; /* no wildcard subscription, keep the original drop behavior */
+	}
+	if (ehdr == NULL || plen < sizeof(struct eap_hdr) || ehdr->code <= EXT_AUTH_CODE_STD_MAX) {
+		return;
+	}
+
+	size_t length = PARAM_LEN + (plen + BASE64_NUM - 1) / BASE64_NUM * (BASE64_NUM + 1);
+	if (length > BUF_SIZE) {
+		wpa_printf(MSG_ERROR, "ext_authentication nonstd report length overflow");
+		return;
+	}
+
+	size_t outLen = 0;
+	char *base64Parm = base64_encode_no_lf((const void *) ehdr, plen, &outLen);
+	if (base64Parm == NULL) {
+		wpa_printf(MSG_ERROR, "ext_authentication nonstd report base64 encode fail");
+		return;
+	}
+
+	char *param = (char *) os_malloc(length);
+	if (param == NULL) {
+		os_free(base64Parm);
+		return;
+	}
+
+	int eapType = (plen > sizeof(struct eap_hdr)) ? *((const u8 *) (ehdr + 1)) : 0;
+	add_authentication_idx();
+	int res = snprintf_s(param, length, length - 1, "06:%u:%d:%d:%zu:%s", get_authentication_idx(),
+		(int) ehdr->code, eapType, plen, base64Parm);
+	if (res < 0) {
+		wpa_printf(MSG_ERROR, "snprintf_s error: %d", res);
+		os_free(base64Parm);
+		os_free(param);
+		return;
+	}
+	os_free(base64Parm);
+	wpa_printf(MSG_INFO, "《====== non-standard code hook upload, msg id = %u code = %d type = %d size = %zu",
+		get_authentication_idx(), (int) ehdr->code, eapType, plen);
+	WpaEventReport(ifname_to_string(ifname), WPA_EVENT_STA_NOTIFY, (void *) param);
+#ifdef CONFIG_DRIVER_WIRED
+	if (ifname == IFNAME_ETH0) {
+		EthEapClientEventReport(ifname_to_string(ifname), (char *) param);
+	}
+#endif
+	os_free(param);
+}
+
 static int rx_ext_match_type(struct eapol_sm *sm)
 {
     if (sm == NULL || sm->eap == NULL || sm->eapReqData == NULL || sm->eapReqData->buf == NULL) {
@@ -1572,6 +1629,14 @@ int eapol_sm_rx_eapol(struct eapol_sm *sm, const u8 *src, const u8 *buf,
 			eapol_sm_abort_cached(sm);
 		}
 		wpabuf_free(sm->eapReqData);
+		sm->eapReqData = NULL;
+#ifdef EXT_AUTHENTICATION_SUPPORT
+		if (plen >= sizeof(struct eap_hdr) &&
+		    ((const struct eap_hdr *) (hdr + 1))->code > EXT_AUTH_CODE_STD_MAX) {
+			rx_ext_nonstd_report((const struct eap_hdr *) (hdr + 1), plen);
+			break;
+		}
+#endif /* EXT_AUTHENTICATION_SUPPORT */
 		sm->eapReqData = wpabuf_alloc_copy(hdr + 1, plen);
 #ifdef HARMONY_P2P_CONNECTIVITY_PATCH
 		/* miss GO'EAP-Failure frame issue */

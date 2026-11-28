@@ -18,6 +18,8 @@
 #define TLS_DATA_OFFSET 6
 #define EXT_AUTH_CODE_SUCCESS 3
 #define EXT_AUTH_CODE_FAIL 4
+#define EXT_AUTH_CODE_STD_MAX 6
+#define EXT_AUTH_CODE_ALL_NONSTD 99
 
 enum Ifname {
      IFNAME_UNKNOWN = 0,
@@ -31,6 +33,8 @@ const char *ifname_to_string(int ifname);
 bool reg_ext_auth(int code, int type, int ifname);
 void clear_ext_auth();
 int get_ext_auth(int code, int type);
+/* 99: wildcard subscription for all non-standard EAP codes (> EXT_AUTH_CODE_STD_MAX) */
+int get_nonstd_ext_auth();
 
 // 递增的数字标识符
 int get_authentication_idx();

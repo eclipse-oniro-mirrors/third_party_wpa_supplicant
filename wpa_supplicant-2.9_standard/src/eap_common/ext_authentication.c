@@ -24,6 +24,7 @@ static int g_extAuthMsgIdx = 0;
 static int g_code = 0;
 static struct wpabuf *g_decryptBuf = NULL;
 static bool g_extAuthPending = false;
+static int g_nonStdIfname = IFNAME_UNKNOWN;
 
 enum ext_auth_pending_event_type {
     EXT_AUTH_PENDING_RX_FRAME = 0,
@@ -260,6 +261,18 @@ const char *ifname_to_string(int ifname)
 bool reg_ext_auth(int code, int type, int ifname)
 {
     wpa_printf(MSG_INFO, "ext_certification reg_ext_auth : code : %d , type : %d, ifname : %d", code, type, ifname);
+    /*
+     * 99 is a wildcard subscription covering every non-standard EAP code
+     * (code > EXT_AUTH_CODE_STD_MAX) received on the given interface.
+     */
+    if (code == EXT_AUTH_CODE_ALL_NONSTD) {
+        if (ifname < 0 || ifname >= IFNAME_SIZE) {
+            wpa_printf(MSG_ERROR, "ext_certification reg_ext_auth nonstd : ifname : %d", ifname);
+            return false;
+        }
+        g_nonStdIfname = ifname;
+        return true;
+    }
     bool illegal = code < 1 || code >= EXT_AUTH_CODE_SIZE || type < 0 || type >= EAP_TYPE_SIZE || ifname < 0 ||
         ifname >= IFNAME_SIZE;
     if (illegal) {
@@ -286,6 +299,7 @@ void clear_ext_auth()
             g_authMap[code][type] = IFNAME_UNKNOWN;
         }
     }
+    g_nonStdIfname = IFNAME_UNKNOWN;
 }
 
 int get_ext_auth(int code, int type)
@@ -297,6 +311,15 @@ int get_ext_auth(int code, int type)
         return IFNAME_UNKNOWN;
     }
     return g_authMap[code][type];
+}
+
+int get_nonstd_ext_auth()
+{
+    if (g_nonStdIfname <= IFNAME_UNKNOWN || g_nonStdIfname >= IFNAME_SIZE) {
+        wpa_printf(MSG_DEBUG, "ext_certification get_nonstd_ext_auth : not registered");
+        return IFNAME_UNKNOWN;
+    }
+    return g_nonStdIfname;
 }
 
 int get_authentication_idx()
