@@ -1148,6 +1148,10 @@ int wpa_supplicant_create_ap(struct wpa_supplicant *wpa_s,
 		return -1;
 	}
 
+#ifdef CONFIG_VENDOR_EXT
+	wpa_vendor_ext_adjust_gmk_conf(wpa_s, conf->bss[0]);
+#endif
+
 	for (i = 0; i < conf->num_bss; i++) {
 		hapd_iface->bss[i] =
 			hostapd_alloc_bss_data(hapd_iface, conf,
