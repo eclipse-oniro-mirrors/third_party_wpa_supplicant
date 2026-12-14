@@ -70,7 +70,7 @@ static void ptksa_cache_expire(void *eloop_ctx, void *timeout_ctx)
 	dl_list_for_each_safe(e, next, &expired,
 			      struct ptksa_cache_entry, list) {
 		dl_list_del(&e->list);
-	if (e->cb && e->ctx)
+		if (e->cb && e->ctx)
 			e->cb(e);
 		bin_clear_free(e, sizeof(*e));
 	}
