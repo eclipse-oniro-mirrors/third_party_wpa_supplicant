@@ -800,6 +800,12 @@ wpa_bss_update(struct wpa_supplicant *wpa_s, struct wpa_bss *bss,
 		unsigned int i;
 		bool update_current_bss = wpa_s->current_bss == bss;
 		bool update_ml_probe_bss = wpa_s->ml_connect_probe_bss == bss;
+#ifdef CONFIG_WNM
+		bool update_wnm_target = wpa_s->wnm_target_bss == bss;
+#endif /* CONFIG_WNM */
+#ifdef CONFIG_INTERWORKING
+		bool update_interworking = wpa_s->interworking_gas_bss == bss;
+#endif /* CONFIG_INTERWORKING */
 
 		cwork = wpa_bss_check_pending_connect(wpa_s, bss);
 
@@ -820,6 +826,15 @@ wpa_bss_update(struct wpa_supplicant *wpa_s, struct wpa_bss *bss,
 
 			if (update_ml_probe_bss)
 				wpa_s->ml_connect_probe_bss = nbss;
+
+#ifdef CONFIG_WNM
+			if (update_wnm_target)
+				wpa_s->wnm_target_bss = nbss;
+#endif /* CONFIG_WNM */
+#ifdef CONFIG_INTERWORKING
+			if (update_interworking)
+				wpa_s->interworking_gas_bss = nbss;
+#endif /* CONFIG_INTERWORKING */
 
 			if (cwork)
 				wpa_bss_update_pending_connect(cwork, nbss);
